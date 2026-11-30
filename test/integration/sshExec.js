@@ -64,13 +64,13 @@ describe("test for ssh execution", function () {
       expect(rt).to.equal(0);
       expect(sshout).to.be.called;
 
-      expect(sshout).to.be.calledWithMatch(/^hoge/);
+      expect(outputText()).to.match(/(^|\n)hoge\r?\n/);
     });
     it("should execute single command with stderr", async ()=>{
       const rt = await sshExec(hostInfo, `echo ${testText} >&2`, 0, sshout);
       expect(rt).to.equal(0);
       expect(sshout).to.be.called;
-      expect(sshout).to.be.calledWithMatch(/^hoge/);
+      expect(outputText()).to.match(/(^|\n)hoge\r?\n/);
     });
     it("should execute 2 command by prependCmd ", async ()=>{
       const rt = await sshExec(hostInfo, `echo ${testText}`, 0, sshout, null, "echo foo");
@@ -268,7 +268,7 @@ describe("test for ssh execution", function () {
       const rt = await sshExec(h, "echo hoge", 0, sshout);
 
       expect(rt).to.equal(0);
-      expect(sshout).to.be.calledWithMatch(/^hoge/);
+      expect(outputText()).to.match(/(^|\n)hoge\r?\n/);
       expect(h.masterPty).to.not.be.ok;
     });
     it("should execute several commands", async ()=>{

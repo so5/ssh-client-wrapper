@@ -70,7 +70,8 @@ describe("test checkRsyncVersion", async ()=>{
 });
 
 describe("test rsync exec", function () {
-  this.timeout(10000);
+  //a pty process takes longer to start on Windows, and the hooks run several ssh commands
+  this.timeout(process.platform === "win32" ? 30000 : 10000);
   const rt = [];
   const output = (data)=>{
     rt.push(data);
