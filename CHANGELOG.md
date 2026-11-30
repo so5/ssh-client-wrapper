@@ -1,3 +1,10 @@
+## [3.4.1](https://github.com/so5/ssh-client-wrapper/compare/v3.4.0...v3.4.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* start ssh.exe with -n on Windows to avoid a start-up stall ([#92](https://github.com/so5/ssh-client-wrapper/issues/92)) ([ad67a7f](https://github.com/so5/ssh-client-wrapper/commit/ad67a7fb4b024a111727790b08899d957941f597))
+
 # [3.4.0](https://github.com/so5/ssh-client-wrapper/compare/v3.3.4...v3.4.0) (2026-11-17)
 
 
