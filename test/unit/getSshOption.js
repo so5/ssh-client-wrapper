@@ -9,7 +9,7 @@ import chaiAsPromised from "chai-as-promised";
 chai.use(chaiAsPromised);
 
 //testee
-import { getSshOption } from "../../lib/util.js";
+import { getSshOption, getNoStdinOption } from "../../lib/util.js";
 
 const tmpDir = os.tmpdir();
 
@@ -140,6 +140,18 @@ describe("test for getSshOption", ()=>{
     });
     it("should not emit it if there is no secret", ()=>{
       expect(getSshOption(defaultValues).join(" ")).to.not.match(/NumberOfPasswordPrompts/);
+    });
+  });
+  describe("getNoStdinOption", ()=>{
+    it("should give -n on win32 (ssh.exe may stop when its stdin is the console of a ConPTY)", ()=>{
+      expect(getNoStdinOption("win32")).to.deep.equal(["-n"]);
+    });
+    it("should give nothing on other platforms", ()=>{
+      expect(getNoStdinOption("linux")).to.deep.equal([]);
+      expect(getNoStdinOption("darwin")).to.deep.equal([]);
+    });
+    it("should not be part of getSshOption, because it is also used for the -e option of rsync", ()=>{
+      expect(getSshOption({ host: "h", user: "u" })).to.not.include("-n");
     });
   });
 });
