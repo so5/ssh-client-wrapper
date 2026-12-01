@@ -1,3 +1,10 @@
+## [3.4.2](https://github.com/so5/ssh-client-wrapper/compare/v3.4.1...v3.4.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* close the console input pipe of exited ptys on Windows to release conhost.exe ([#95](https://github.com/so5/ssh-client-wrapper/issues/95)) ([1575d44](https://github.com/so5/ssh-client-wrapper/commit/1575d4434cd20ab228ddb4f6eca7864396302fe4))
+
 ## [3.4.1](https://github.com/so5/ssh-client-wrapper/compare/v3.4.0...v3.4.1) (2026-11-30)
 
 
