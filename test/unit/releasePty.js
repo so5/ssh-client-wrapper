@@ -12,22 +12,38 @@ describe("releasePty", ()=>{
         this.destroyed = true;
       }
     };
-    return { inSocket, pty: { _agent: { _inSocket: inSocket } } };
+    const conout = {
+      disposed: 0,
+      dispose() {
+        this.disposed++;
+      }
+    };
+    return { inSocket, conout, pty: { _agent: { _inSocket: inSocket, _conoutSocketWorker: conout } } };
   };
-  it("should destroy the input pipe on win32", ()=>{
-    const { inSocket, pty } = makePty();
+  it("should destroy the input pipe and dispose the output worker on win32", ()=>{
+    const { inSocket, conout, pty } = makePty();
 
     releasePty(pty, "win32");
 
     expect(inSocket.destroyed).to.be.true;
+    expect(conout.disposed).to.equal(1);
   });
   it("should do nothing on other platforms", ()=>{
-    const { inSocket, pty } = makePty();
+    const { inSocket, conout, pty } = makePty();
 
     releasePty(pty, "linux");
     releasePty(pty, "darwin");
 
     expect(inSocket.destroyed).to.be.false;
+    expect(conout.disposed).to.equal(0);
+  });
+  it("should dispose the output worker even if the input pipe has gone", ()=>{
+    const { inSocket, conout, pty } = makePty();
+    inSocket.destroyed = true;
+
+    releasePty(pty, "win32");
+
+    expect(conout.disposed).to.equal(1);
   });
   it("should not destroy twice", ()=>{
     const { inSocket, pty } = makePty();
@@ -46,6 +62,7 @@ describe("releasePty", ()=>{
     expect(()=>{
       releasePty({}, "win32");
       releasePty({ _agent: {} }, "win32");
+      releasePty({ _agent: { _conoutSocketWorker: {} } }, "win32");
       releasePty(null, "win32");
       releasePty(undefined, "win32");
     }).not.to.throw();
