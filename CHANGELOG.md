@@ -1,3 +1,10 @@
+## [3.4.3](https://github.com/so5/ssh-client-wrapper/compare/v3.4.2...v3.4.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* dispose the conout worker thread of exited ptys on Windows ([#96](https://github.com/so5/ssh-client-wrapper/issues/96)) ([98b9286](https://github.com/so5/ssh-client-wrapper/commit/98b9286c1453609425279d868d8996e8eaa9cfc2))
+
 ## [3.4.2](https://github.com/so5/ssh-client-wrapper/compare/v3.4.1...v3.4.2) (2026-12-01)
 
 
