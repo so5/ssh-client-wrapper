@@ -261,7 +261,9 @@ describe("test for ssh execution", function () {
     const cases = [
       { title: "a closed port", override: { port: 1 }, code: "CONNECTION_REFUSED", message: /Connection refused/ },
       { title: "an unknown host key", override: { sshOpt: ["-oStrictHostKeyChecking=yes", `-oUserKnownHostsFile=${path.join(os.tmpdir(), "scw-no-such-known-hosts")}`, "-oGlobalKnownHostsFile=none"] }, code: "HOSTKEY_FAILED", message: /Host key verification failed/ },
-      { title: "a connection which is closed at once", override: { sshOpt: ["-oProxyCommand=false"] }, code: "SSH_FAILED", message: /kex_exchange_identification|Connection closed|proxy|CreateProcess/i }
+      { title: "a connection which is closed at once", override: { sshOpt: ["-oProxyCommand=false"] }, code: "SSH_FAILED", message: /kex_exchange_identification|Connection closed|proxy|CreateProcess/i },
+      { title: "a config file which does not exist", override: { sshOpt: ["-F", path.join(os.tmpdir(), "scw-no-such-config")] }, code: "SSH_FAILED", message: /Can't open user config file/i },
+      { title: "an invalid option", override: { sshOpt: ["-oNoSuchOption=1"] }, code: "SSH_FAILED", message: /nosuchoption/i }
     ];
     for (const useControlMaster of [true, false]) {
       describe(`useControlMaster: ${useControlMaster}`, ()=>{
