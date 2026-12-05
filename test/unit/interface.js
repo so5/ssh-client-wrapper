@@ -34,6 +34,30 @@ const deps = {
 };
 
 describe("test for interface", ()=>{
+  describe("disconnect", ()=>{
+    it("should not resolve before the connection is closed", async ()=>{
+      let closed = false;
+      const slowDisconnect = async ()=>{
+        await new Promise((resolve)=>{
+          setTimeout(resolve, 50);
+        });
+        closed = true;
+      };
+      const ssh = new SshClientWrapper({ host: "hoge" }, { ...deps, disconnect: slowDisconnect });
+
+      await ssh.disconnect();
+
+      expect(closed).to.be.true;
+    });
+    it("should be rejected if the connection can not be closed", async ()=>{
+      const failingDisconnect = async ()=>{
+        throw new Error("can not close");
+      };
+      const ssh = new SshClientWrapper({ host: "hoge" }, { ...deps, disconnect: failingDisconnect });
+
+      await expect(ssh.disconnect()).to.be.rejectedWith("can not close");
+    });
+  });
   describe("test for constructor", ()=>{
     it("should throw error when instanciate with non-empty string host", ()=>{
       expect(()=>{
