@@ -1,3 +1,10 @@
+## [3.4.7](https://github.com/so5/ssh-client-wrapper/compare/v3.4.6...v3.4.7) (2026-12-05)
+
+
+### Bug Fixes
+
+* do not take the exit of the master shell for a successful login ([#102](https://github.com/so5/ssh-client-wrapper/issues/102)) ([ac02fc2](https://github.com/so5/ssh-client-wrapper/commit/ac02fc222a95ef90be987ccf4f52d635d4827559))
+
 ## [3.4.6](https://github.com/so5/ssh-client-wrapper/compare/v3.4.5...v3.4.6) (2026-12-05)
 
 
