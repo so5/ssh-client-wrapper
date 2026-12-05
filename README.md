@@ -204,6 +204,23 @@ Checks if a connection to the remote host can be established.
 
 *   Returns: `Promise<boolean>` - Resolves with `true` on success.
 
+### Connection failures
+
+If the login can not be done, the promise is rejected with an `Error` as soon as `ssh` gives up. `err.code` tells the cause, and `err.output` has what `ssh` said (the last 4096 characters). `host`, `user` and `port` tell which login failed.
+
+| `err.code` | cause |
+|---|---|
+| `AUTH_FAILED` | the login is refused (`message` is `Permission denied`) |
+| `CONNECTION_REFUSED` | nothing listens on the port |
+| `HOST_UNREACHABLE` | no route to the host, or the network is unreachable |
+| `HOST_NOT_FOUND` | the host name can not be resolved |
+| `CONNECT_TIMEOUT` | the connection timed out (see `ConnectTimeout`) |
+| `HOSTKEY_FAILED` | the host key verification failed |
+| `BAD_PORT` | invalid port number |
+| `CONTROL_SOCKET_FAILED` | the socket of the master connection can not be created |
+| `TIMEEXPIRE` | `ssh` did not finish within `timeout` |
+| `SSH_FAILED` | any other failure; `message` is the last line which `ssh` said |
+
 ### Wrong password
 
 If the login is refused, the promise is rejected with an `Error` whose `message` is `Permission denied` and whose `code` is `AUTH_FAILED`. `host`, `user` and `port` tell which login failed.

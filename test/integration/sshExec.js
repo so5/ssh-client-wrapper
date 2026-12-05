@@ -256,6 +256,46 @@ describe("test for ssh execution", function () {
       expect(err.code).to.equal("AUTH_FAILED");
     });
   });
+  describe("a failure of ssh should be reported at once, with its cause", ()=>{
+    const timeout = 60;
+    const cases = [
+      { title: "a closed port", override: { port: 1 }, code: "CONNECTION_REFUSED", message: /Connection refused/ },
+      { title: "an unknown host key", override: { sshOpt: ["-oStrictHostKeyChecking=yes", `-oUserKnownHostsFile=${path.join(os.tmpdir(), "scw-no-such-known-hosts")}`, "-oGlobalKnownHostsFile=none"] }, code: "HOSTKEY_FAILED", message: /Host key verification failed/ },
+      { title: "a connection which is closed at once", override: { sshOpt: ["-oProxyCommand=false"] }, code: "SSH_FAILED", message: /kex_exchange_identification|Connection closed|proxy|CreateProcess/i }
+    ];
+    for (const useControlMaster of [true, false]) {
+      describe(`useControlMaster: ${useControlMaster}`, ()=>{
+        for (const { title, override, code, message } of cases) {
+          it(`canConnect should reject with ${code} for ${title}`, async function () {
+            if (useControlMaster && process.platform === "win32") {
+              this.skip();
+            }
+            this.timeout(30000);
+            //own control socket directory so that a master of other tests is not used
+            const dir = await fs.mkdtemp(path.join(os.tmpdir(), "scw-"));
+            const h = { ...hostInfo, ...override, masterPty: null, useControlMaster, ControlPersistDir: dir };
+            const start = Date.now();
+            let err = null;
+            try {
+              await canConnect(h, timeout);
+            } catch (e) {
+              err = e;
+            } finally {
+              await fs.rm(dir, { recursive: true, force: true });
+            }
+
+            expect(err).to.be.an("error");
+            expect(err.code).to.equal(code);
+            expect(err.message).to.match(message);
+            expect(err.output).to.match(message);
+            expect(err.host).to.equal(hostInfo.host);
+            expect(Date.now() - start).to.be.below(20000);
+            expect(h.masterPty).to.not.be.ok;
+          });
+        }
+      });
+    }
+  });
   describe("without master connection (useControlMaster: false)", ()=>{
     let h;
     beforeEach(()=>{
