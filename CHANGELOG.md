@@ -1,3 +1,10 @@
+## [3.4.6](https://github.com/so5/ssh-client-wrapper/compare/v3.4.5...v3.4.6) (2026-12-05)
+
+
+### Bug Fixes
+
+* never take a failed login for successful ([#101](https://github.com/so5/ssh-client-wrapper/issues/101)) ([676154a](https://github.com/so5/ssh-client-wrapper/commit/676154a74a483843e6b0af24dac84db4d53b0fac))
+
 ## [3.4.5](https://github.com/so5/ssh-client-wrapper/compare/v3.4.4...v3.4.5) (2026-12-05)
 
 
