@@ -1,3 +1,12 @@
+## [3.4.5](https://github.com/so5/ssh-client-wrapper/compare/v3.4.4...v3.4.5) (2026-12-05)
+
+
+### Bug Fixes
+
+* kill the shell of a failed master connection with SIGKILL ([#99](https://github.com/so5/ssh-client-wrapper/issues/99)) ([3061719](https://github.com/so5/ssh-client-wrapper/commit/30617196ceecddce438d75346c540f97e983932b))
+* let a master connection deal only with its own pty, and end its shell for sure ([#100](https://github.com/so5/ssh-client-wrapper/issues/100)) ([a69e310](https://github.com/so5/ssh-client-wrapper/commit/a69e3108c561a1247ad3d36099c89aa7e9aba915)), closes [#76](https://github.com/so5/ssh-client-wrapper/issues/76)
+* take the master connection for running only if ssh -Ocheck succeeds ([#98](https://github.com/so5/ssh-client-wrapper/issues/98)) ([588304f](https://github.com/so5/ssh-client-wrapper/commit/588304fadd13b147fcc3dbd875d9c44fd7a7027d))
+
 ## [3.4.4](https://github.com/so5/ssh-client-wrapper/compare/v3.4.3...v3.4.4) (2026-12-05)
 
 
