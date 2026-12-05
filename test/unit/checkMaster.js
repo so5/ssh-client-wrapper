@@ -1,5 +1,4 @@
 import path from "node:path";
-import os from "node:os";
 import fs from "node:fs/promises";
 
 //setup test framework
@@ -7,25 +6,22 @@ import { expect } from "chai";
 
 //testee
 import { disconnect } from "../../lib/sshExec.js";
+import { useFakeSsh } from "../testUtil/fakeSsh.js";
 
 describe("test the check of the master connection (with a fake ssh)", ()=>{
-  let dir;
-  let orgPath;
+  const fake = useFakeSsh();
   //the fake ssh records its arguments, one call per line. -Ocheck prints and exits as given.
-  const fakeSsh = async (checkOutput, checkStatus)=>{
-    const script = [
-      "#!/bin/sh",
-      `echo "$*" >> '${path.join(dir, "calls")}'`,
+  const fakeSsh = (checkOutput, checkStatus)=>{
+    return fake.write([
+      `echo "$*" >> '${path.join(fake.dir, "calls")}'`,
       "case \"$*\" in",
       `  *-Ocheck*) echo '${checkOutput}'; exit ${checkStatus};;`,
       "esac",
-      "exit 0",
-      ""
-    ].join("\n");
-    await fs.writeFile(path.join(dir, "ssh"), script, { mode: 0o755 });
+      "exit 0"
+    ]);
   };
   const calls = async ()=>{
-    return (await fs.readFile(path.join(dir, "calls"), "utf8")).trim().split("\n");
+    return (await fs.readFile(path.join(fake.dir, "calls"), "utf8")).trim().split("\n");
   };
   const operations = async ()=>{
     return (await calls()).map((e)=>{
@@ -34,24 +30,9 @@ describe("test the check of the master connection (with a fake ssh)", ()=>{
   };
   //a new object for each test, disconnect() changes it
   const makeHostInfo = ()=>{
-    return { host: "example", user: "foo", masterPty: null, ControlPersistDir: dir };
+    return { host: "example", user: "foo", masterPty: null, ControlPersistDir: fake.dir };
   };
 
-  before(function () {
-    //a shell script can not take the place of ssh.exe
-    if (process.platform === "win32") {
-      this.skip();
-    }
-  });
-  beforeEach(async ()=>{
-    dir = await fs.mkdtemp(path.join(os.tmpdir(), "scw-fake-"));
-    orgPath = process.env.PATH;
-    process.env.PATH = `${dir}${path.delimiter}${orgPath}`;
-  });
-  afterEach(async ()=>{
-    process.env.PATH = orgPath;
-    await fs.rm(dir, { recursive: true, force: true });
-  });
   it("should take the master for running only if -Ocheck succeeds", async ()=>{
     await fakeSsh("Master running (pid=1)", 0);
 
