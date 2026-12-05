@@ -206,6 +206,8 @@ Checks if a connection to the remote host can be established.
 
 ### Connection failures
 
+Calls made at the same time with one wrapper object share the master connection which is being made, so ssh logs in once and all of them get the same result (the `timeout` of the first call applies).
+
 If the login can not be done, the promise is rejected with an `Error` as soon as `ssh` gives up. `err.code` tells the cause, and `err.output` has what `ssh` said (the last 4096 characters). `host`, `user` and `port` tell which login failed.
 
 | `err.code` | cause |
@@ -219,6 +221,7 @@ If the login can not be done, the promise is rejected with an `Error` as soon as
 | `BAD_PORT` | invalid port number |
 | `CONTROL_SOCKET_FAILED` | the socket of the master connection can not be created |
 | `TIMEEXPIRE` | `ssh` did not finish within `timeout` |
+| `PTY_EXITED` | the shell which starts the master connection ended before the login succeeded (e.g. `disconnect()` was called meanwhile) |
 | `SSH_FAILED` | any other failure; `message` is the last line which `ssh` said |
 
 ### Wrong password
