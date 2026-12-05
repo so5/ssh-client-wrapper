@@ -1,3 +1,10 @@
+## [3.4.4](https://github.com/so5/ssh-client-wrapper/compare/v3.4.3...v3.4.4) (2026-12-05)
+
+
+### Bug Fixes
+
+* report a failure of ssh at once, with its cause ([#97](https://github.com/so5/ssh-client-wrapper/issues/97)) ([9f36962](https://github.com/so5/ssh-client-wrapper/commit/9f369627352da0dabfdae5b2142ae91436adbe21))
+
 ## [3.4.3](https://github.com/so5/ssh-client-wrapper/compare/v3.4.2...v3.4.3) (2026-12-05)
 
 
