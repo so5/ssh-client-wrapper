@@ -60,13 +60,16 @@ describe("test sshError", ()=>{
     });
   });
   describe("#makeMasterCommand", ()=>{
-    const { line, failMark } = makeMasterCommand("ssh", ["example", "-l", "foo"], "OK-WORDS", "NG-WORDS");
+    const { line, okMark, failMark } = makeMasterCommand("ssh", ["example", "-l", "foo"], "OK-WORDS", "NG-WORDS");
 
-    it("should run ssh and print the mark only if ssh fails", ()=>{
-      expect(line).to.equal("ssh example -l foo echo OK-WORDS || echo SCWFAIL\"\"-NG-WORDS\n");
+    it("should let the remote host echo a mark, and the shell print another one only if ssh fails", ()=>{
+      expect(line).to.equal("ssh example -l foo echo SCWOK\"\"-OK-WORDS || echo SCWFAIL\"\"-NG-WORDS\n");
+      expect(okMark).to.equal("SCWOK-OK-WORDS");
       expect(failMark).to.equal("SCWFAIL-NG-WORDS");
     });
-    it("should not contain the mark in the line which the terminal echoes back", ()=>{
+    //the echoed line arrives in pieces, which must never be taken for the result
+    it("should not contain either mark in the line which the terminal echoes back", ()=>{
+      expect(line).not.to.include(okMark);
       expect(line).not.to.include(failMark);
     });
   });
