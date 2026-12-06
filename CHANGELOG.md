@@ -1,3 +1,10 @@
+## [3.4.8](https://github.com/so5/ssh-client-wrapper/compare/v3.4.7...v3.4.8) (2026-12-06)
+
+
+### Bug Fixes
+
+* answer the passphrase prompt of ssh-add ([#103](https://github.com/so5/ssh-client-wrapper/issues/103)) ([4d04505](https://github.com/so5/ssh-client-wrapper/commit/4d045050de169d659f80c370fe7d63026df0de3d)), closes [#83](https://github.com/so5/ssh-client-wrapper/issues/83)
+
 ## [3.4.7](https://github.com/so5/ssh-client-wrapper/compare/v3.4.6...v3.4.7) (2026-12-05)
 
 
