@@ -130,7 +130,7 @@ describe("test for agent", ()=>{
       _internal.spawn = sinon.stub().returns(pty);
       const ph = sinon.stub().resolves("secret");
       const p = addKey("/run/scw-test/agent.sock", "/k", ph, 111);
-      pty.emitData("Enter passphrase for key '/k': ");
+      pty.emitData("Enter passphrase for /k: ");
       await new Promise((resolve)=>{
         return setImmediate(resolve);
       });
@@ -139,14 +139,45 @@ describe("test for agent", ()=>{
       expect(ph).to.be.calledOnce;
       expect(pty.write).to.be.calledWith("secret\n");
     });
+    it("should answer the prompt of a key which has a comment", async ()=>{
+      const pty = makeFakePty();
+      _internal.spawn = sinon.stub().returns(pty);
+      const p = addKey("/run/scw-test/agent.sock", "/k", "secret", 111);
+      pty.emitData("Enter passphrase for /k (user@host): ");
+      await new Promise((resolve)=>{
+        return setImmediate(resolve);
+      });
+      pty.emitData("Identity added: /k (user@host)\r\n");
+      await p;
+      expect(pty.write).to.be.calledOnceWith("secret\n");
+    });
+    it("should ask the passphrase again after a wrong one", async ()=>{
+      const pty = makeFakePty();
+      _internal.spawn = sinon.stub().returns(pty);
+      const ph = sinon.stub();
+      ph.onFirstCall().resolves("wrong");
+      ph.onSecondCall().resolves("secret");
+      const p = addKey("/run/scw-test/agent.sock", "/k", ph, 111);
+
+      for (const prompt of ["Enter passphrase for /k: ", "Bad passphrase, try again for /k: "]) {
+        pty.emitData(prompt);
+        await new Promise((resolve)=>{
+          return setImmediate(resolve);
+        });
+      }
+      pty.emitData("Identity added: /k\r\n");
+      await p;
+      expect(ph).to.be.calledTwice;
+      expect(pty.write.secondCall).to.be.calledWith("secret\n");
+    });
     it("should reject with BAD_PASSPHRASE after repeated bad passphrases", async ()=>{
       const pty = makeFakePty();
       _internal.spawn = sinon.stub().returns(pty);
       const ph = sinon.stub().resolves("wrong");
       const p = addKey("/run/scw-test/agent.sock", "/k", ph, 111);
-      pty.emitData("Bad passphrase, try again for '/k': ");
-      pty.emitData("Bad passphrase, try again for '/k': ");
-      pty.emitData("Bad passphrase, try again for '/k': ");
+      pty.emitData("Bad passphrase, try again for /k: ");
+      pty.emitData("Bad passphrase, try again for /k: ");
+      pty.emitData("Bad passphrase, try again for /k: ");
       await expect(p).to.be.rejectedWith(/bad passphrase/i);
       const e = await p.catch((err)=>{
         return err;
@@ -167,7 +198,7 @@ describe("test for agent", ()=>{
       const pty = makeFakePty();
       _internal.spawn = sinon.stub().returns(pty);
       const p = addKey("/run/scw-test/agent.sock", "/k", undefined, 111);
-      pty.emitData("Enter passphrase for key '/k': ");
+      pty.emitData("Enter passphrase for /k: ");
       const e = await p.catch((err)=>{
         return err;
       });
