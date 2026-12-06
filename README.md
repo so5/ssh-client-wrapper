@@ -224,6 +224,10 @@ If the login can not be done, the promise is rejected with an `Error` as soon as
 | `PTY_EXITED` | the shell which starts the master connection ended before the login succeeded (e.g. `disconnect()` was called meanwhile) |
 | `SSH_FAILED` | any other failure; `message` is the last line which `ssh` said |
 
+### rsync which did not start (Windows)
+
+On Windows, `rsync.exe` rarely ends right after its start without doing anything (exit code 1 without any message, an exit code of NTSTATUS error such as `0xC0000142`, or no exit code at all). `send()` and `recv()` reject such a failure with `err.code` of `START_FAILED`; `err.rt` is the exit code. It is only reported, nothing is retried by the library. A usual error of rsync (a message, exit code 23 etc.) has no `err.code`.
+
 ### Wrong password
 
 If the login is refused, the promise is rejected with an `Error` whose `message` is `Permission denied` and whose `code` is `AUTH_FAILED`. `host`, `user` and `port` tell which login failed.
