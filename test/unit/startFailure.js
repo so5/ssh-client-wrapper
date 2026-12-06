@@ -73,7 +73,8 @@ describeWin32("test fork() on Windows", ()=>{
       return err;
     });
     expect(e.code).to.equal("START_FAILED");
-    expect(e.rt).to.equal(3221225794);
+    //node-pty reports it as a signed 32 bit number (-1073741502)
+    expect(e.rt >>> 0).to.equal(3221225794);
   });
   it("should not set err.code of a usual non-zero exit code", async ()=>{
     const e = await fork(null, "cmd.exe", ["/c", "exit 1"], 30).catch((err)=>{
