@@ -1,3 +1,10 @@
+# [3.5.0](https://github.com/so5/ssh-client-wrapper/compare/v3.4.8...v3.5.0) (2026-12-08)
+
+
+### Features
+
+* report a rsync which failed to start on Windows as START_FAILED, and watch it ([#104](https://github.com/so5/ssh-client-wrapper/issues/104)) ([048b12b](https://github.com/so5/ssh-client-wrapper/commit/048b12b8b452c08836ea98b1af6cf9415e15027e))
+
 ## [3.4.8](https://github.com/so5/ssh-client-wrapper/compare/v3.4.7...v3.4.8) (2026-12-06)
 
 
