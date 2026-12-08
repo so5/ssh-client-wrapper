@@ -113,7 +113,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-      - run: npm ci
+      #node-pty has prebuilds, no lifecycle script is needed
+      - run: npm ci --ignore-scripts
       #the integration tests need the test sshd containers, which are not available on macOS runners
       - name: Run unit tests
         run: npx mocha --recursive test/unit
