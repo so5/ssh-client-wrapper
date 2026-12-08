@@ -7,7 +7,9 @@ const mode = process.env.STALL_MODE || "version";
 const seconds = Number(process.env.STALL_SECONDS || 900);
 const limit = Number(process.env.STALL_LIMIT || 15000);
 //version: ssh -V, refused: connect to a closed port (more of the start-up and the network code runs)
-const base = mode === "refused" ? ["-oBatchMode=yes", "-oStrictHostKeyChecking=no", "-oUserKnownHostsFile=NUL", "-p", "1", "127.0.0.1", "true"] : ["-V"];
+const key = process.env.STALL_KEY;
+const user = process.env.STALL_USER;
+const base = mode === "login" ? ["-i", key, "-oStrictHostKeyChecking=no", "-oUserKnownHostsFile=NUL", "-oNumberOfPasswordPrompts=1", "-l", user, "localhost", "echo", "hello"] : mode === "refused" ? ["-oBatchMode=yes", "-oStrictHostKeyChecking=no", "-oUserKnownHostsFile=NUL", "-p", "1", "127.0.0.1", "true"] : ["-V"];
 const args = withN ? ["-n", ...base] : base;
 const version = (await import("node-pty/package.json", { with: { type: "json" } })).default.version;
 let hung = 0;
@@ -52,7 +54,7 @@ while (Date.now() - t0 < seconds * 1000) {
       finish({ hung: false, exitCode });
     });
   });
-  const okExit = mode === "refused" ? r.exitCode === 255 : r.exitCode === 0 && /OpenSSH/.test(r.out);
+  const okExit = mode === "login" ? r.exitCode === 0 && /hello/.test(r.out) : mode === "refused" ? r.exitCode === 255 : r.exitCode === 0 && /OpenSSH/.test(r.out);
   if (r.hung) {
     hung++;
     console.log(`#${i} HUNG out=${JSON.stringify(r.out).slice(-200)}`);

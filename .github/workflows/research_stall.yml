@@ -6,13 +6,14 @@ on:
       - .github/workflows/research_stall.yml
 jobs:
   stall:
-    name: stall (${{ matrix.pty }}, -n=${{ matrix.n }}, ${{ matrix.mode }})
+    name: stall (${{ matrix.pty }}, -n=${{ matrix.n }}, ${{ matrix.mode }}, ${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
         pty: ["1.1.0", "1.2.0-beta.19"]
         n: ["0", "1"]
-        mode: [version, refused]
+        mode: [login]
+        part: [a, b]
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -20,6 +21,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
+      - name: Key for the sshd of the runner
+        shell: pwsh
+        run: |
+          $ssh = "$env:USERPROFILE\.ssh"; New-Item -ItemType Directory -Force $ssh | Out-Null
+          & 'C:\Windows\System32\OpenSSH\ssh-keygen.exe' -q -t rsa -b 2048 -N '' -f "$ssh\id_rsa" -C plain
+          Get-Content "$ssh\id_rsa.pub" | Set-Content C:\ProgramData\ssh\administrators_authorized_keys
+          icacls C:\ProgramData\ssh\administrators_authorized_keys /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F"
+          Restart-Service sshd
+          "STALL_USER=$env:USERNAME" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "STALL_KEY=$ssh\id_rsa" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - run: npm ci
       - run: npm install --no-save node-pty@${{ matrix.pty }}
       - name: spawn ssh.exe again and again
