@@ -1,0 +1,46 @@
+name: watch node-pty
+# scw works around leaks of node-pty on Windows (releasePty() in lib/util.js) and pins a beta of node-pty.
+# Open an issue here when upstream closes the issues behind them, or when node-pty 1.2.0 is released.
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/upstream_watch.yml
+permissions:
+  contents: read
+  issues: write
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # 965: conhost.exe per pty, 1025: conout worker thread per pty, 947: conin socket (kill path)
+      UPSTREAM_ISSUES: "965 1025 947"
+      DRY_RUN: ${{ github.event_name == 'pull_request' && '1' || '' }}
+    steps:
+      - name: check upstream
+        run: |
+          set -eu
+          report() { # title, body
+            echo "::notice::$1"
+            if [ -n "$DRY_RUN" ]; then return; fi
+            if [ -z "$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$1\" in:title" --json number -q '.[].number')" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$1" --body "$2"
+            fi
+          }
+          for n in $UPSTREAM_ISSUES; do
+            state=$(gh issue view "$n" --repo microsoft/node-pty --json state -q .state)
+            echo "node-pty#$n: $state"
+            if [ "$state" = "CLOSED" ]; then
+              report "node-pty#$n is closed: re-check releasePty()" "https://github.com/microsoft/node-pty/issues/$n was closed. Check with the latest node-pty (research workflow of #108: research/leak.mjs) whether the leak is gone, then remove the matching part of releasePty() in lib/util.js."
+            fi
+          done
+          latest=$(npm view node-pty dist-tags.latest)
+          echo "node-pty latest: $latest"
+          case "$latest" in
+            1.0.*|1.1.*) ;;
+            *) report "node-pty $latest is released: use it instead of the pinned beta" "package.json pins node-pty to an exact 1.2.0-beta.N (macOS needs the executable spawn-helper of 1.2.0). The latest is now $latest: depend on a range of it, and re-check the Windows workarounds." ;;
+          esac
