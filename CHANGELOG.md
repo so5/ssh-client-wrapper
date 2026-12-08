@@ -1,3 +1,10 @@
+## [3.5.1](https://github.com/so5/ssh-client-wrapper/compare/v3.5.0...v3.5.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* use node-pty 1.2.0-beta.19 for macOS, and run the unit tests on macOS ([#106](https://github.com/so5/ssh-client-wrapper/issues/106)) ([8c95fe5](https://github.com/so5/ssh-client-wrapper/commit/8c95fe5bae93bda21499ed70286779c0886c1696))
+
 # [3.5.0](https://github.com/so5/ssh-client-wrapper/compare/v3.4.8...v3.5.0) (2026-12-08)
 
 
