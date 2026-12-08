@@ -1,0 +1,94 @@
+name: rsync start watch (windows)
+
+# Watch of the detection of the failure to start rsync.exe (err.code START_FAILED, see isStartFailure() in lib/util.js).
+# It runs rsync on Windows with MSYS2 rsync+ssh about 90 times a day until END_DATE, to see
+#  - that the detection never fires on a usual error of rsync (false positive: the job fails), and
+#  - how often a real start failure happens and that it is detected (the job passes with a warning and uploads the log).
+# Informational: not a required check and not called by release.yml. Remove this workflow after the watch.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/rsync_start_watch.yml
+      - .github/scripts/rsyncStartWatch.mjs
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  END_DATE: "2026-12-15"
+jobs:
+  watch:
+    name: watch (windows, msys2 rsync+ssh)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TEST_HOST: localhost
+      TEST_PORT: 22
+      WATCH_ROUNDS: 2
+    steps:
+      - name: Stop after END_DATE
+        id: gate
+        shell: pwsh
+        run: |
+          if ((Get-Date).ToUniversalTime() -ge [datetime]::Parse($env:END_DATE).ToUniversalTime()) {
+            "run=false" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+            "The watch ended on $env:END_DATE. Remove this workflow." | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          } else {
+            "run=true" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+          }
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: 24.x
+      - name: Install MSYS2 rsync and openssh
+        if: steps.gate.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm rsync openssh 2>&1 | Select-Object -Last 3
+      - name: Keys in the Windows profile and sshd of the runner
+        if: steps.gate.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          $ssh = "$env:USERPROFILE\.ssh"; New-Item -ItemType Directory -Force $ssh | Out-Null
+          & 'C:\Windows\System32\OpenSSH\ssh-keygen.exe' -q -t rsa -b 2048 -N '' -f "$ssh\id_rsa" -C plain
+          Get-Content "$ssh\id_rsa.pub" | Set-Content C:\ProgramData\ssh\administrators_authorized_keys
+          icacls C:\ProgramData\ssh\administrators_authorized_keys /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F"
+          # the remote shell and rsync of the remote side are those of MSYS2
+          New-ItemProperty -Path HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\msys64\usr\bin\bash.exe -PropertyType String -Force
+          [Environment]::SetEnvironmentVariable('Path', 'C:\msys64\usr\bin;' + [Environment]::GetEnvironmentVariable('Path','Machine'), 'Machine')
+          Restart-Service sshd
+          "TEST_USER=$env:USERNAME" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "TEST_KEYFILE=$ssh\id_rsa" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - run: npm ci
+        if: steps.gate.outputs.run == 'true'
+      - name: Run rsync through the library
+        id: watch
+        if: steps.gate.outputs.run == 'true'
+        shell: pwsh
+        env:
+          WATCH_LOG: ${{ runner.temp }}\rsync-start-watch.jsonl
+          DEBUG: "sshClientWrapper:*"
+        run: |
+          # MSYS2 goes to the END of PATH (same as run_test_windows.yml)
+          $env:PATH = $env:PATH + ";C:\msys64\usr\bin"
+          node .github/scripts/rsyncStartWatch.mjs 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\rsync-start-watch.log"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.run == 'true'
+        with:
+          name: rsync-start-watch-${{ github.run_id }}
+          path: ${{ runner.temp }}/rsync-start-watch.jsonl
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        # the whole log (with the output of rsync) only if something happened
+        if: always() && steps.gate.outputs.run == 'true' && (steps.watch.outputs.anomaly == 'true' || steps.watch.outcome == 'failure')
+        with:
+          name: rsync-start-watch-log-${{ github.run_id }}
+          path: ${{ runner.temp }}/rsync-start-watch.log
+          retention-days: 30
