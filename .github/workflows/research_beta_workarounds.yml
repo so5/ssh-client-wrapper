@@ -1,0 +1,58 @@
+name: research beta workarounds
+on:
+  pull_request:
+    paths:
+      - research/**
+      - .github/workflows/research_beta_workarounds.yml
+jobs:
+  leak:
+    name: leak (${{ matrix.pty }}, ${{ matrix.strategy }})
+    strategy:
+      fail-fast: false
+      matrix:
+        pty: ["1.1.0", "1.2.0-beta.19"]
+        strategy: [none, release]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+      - run: npm ci
+      - run: npm install --no-save node-pty@${{ matrix.pty }}
+      - name: measure
+        shell: pwsh
+        env:
+          LEAK_STRATEGY: ${{ matrix.strategy }}
+          LEAK_COUNT: "300"
+        run: node research/leak.mjs 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\leak.txt"
+      - name: summary
+        shell: pwsh
+        run: Get-Content "$env:RUNNER_TEMP\leak.txt" | Where-Object { $_ -match "^RESULT" } | ForEach-Object { $_ >> $env:GITHUB_STEP_SUMMARY }
+  stall:
+    name: stall (${{ matrix.pty }}, -n=${{ matrix.n }}, ${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        pty: ["1.1.0", "1.2.0-beta.19"]
+        n: ["0", "1"]
+        part: [a, b]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+      - run: npm ci
+      - run: npm install --no-save node-pty@${{ matrix.pty }}
+      - name: spawn ssh.exe many times
+        shell: pwsh
+        env:
+          STALL_N: ${{ matrix.n }}
+          STALL_COUNT: "3000"
+        run: node research/stall.mjs 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\stall.txt"
+      - name: summary
+        shell: pwsh
+        run: Get-Content "$env:RUNNER_TEMP\stall.txt" | Where-Object { $_ -match "^RESULT" } | ForEach-Object { $_ >> $env:GITHUB_STEP_SUMMARY }
