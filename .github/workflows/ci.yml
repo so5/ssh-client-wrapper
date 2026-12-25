@@ -1,0 +1,33 @@
+#every check which a pull request has to pass. The branch protection requires only "ci-ok",
+#so that it does not have to be changed when a job or a version of the matrix is added or removed
+name: CI
+on:
+  pull_request:
+    branches:
+      - main
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    uses: ./.github/workflows/run_test.yml
+  debian:
+    uses: ./.github/workflows/run_test_debian.yml
+  windows-integration:
+    uses: ./.github/workflows/run_test_windows.yml
+  ci-ok:
+    needs:
+      - test
+      - debian
+      - windows-integration
+    #a skipped job would count as a passed check for the branch protection
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        #a job which no runner acquired ends as "abandoned", so that only "success" can be accepted
+        run: |
+          echo "$NEEDS"
+          echo "$NEEDS" | jq -e 'length > 0 and all(.[]; .result == "success")'

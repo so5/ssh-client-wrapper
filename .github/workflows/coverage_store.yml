@@ -1,0 +1,22 @@
+#keep the coverage of Windows of main in the repository. That of Linux is kept by Coveralls
+name: store coverage data
+on:
+  push:
+    branches:
+      - main
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+concurrency:
+  group: coverage-store
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 30
+      - run: bash .github/scripts/storeCoverage.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
