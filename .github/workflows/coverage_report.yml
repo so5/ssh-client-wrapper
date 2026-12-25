@@ -10,6 +10,9 @@ jobs:
     needs:
       - test
     name: coverage report
+    #the data is there if the Linux tests passed. A macOS runner which could not be acquired must not stop the report,
+    #because pull requests are compared with it
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

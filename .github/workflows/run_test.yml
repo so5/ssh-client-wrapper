@@ -31,8 +31,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          #the parent of the merge commit of a pull request is its base
-          fetch-depth: 2
+          #the commits of the base are needed to find its stored coverage
+          fetch-depth: 30
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
@@ -69,24 +69,18 @@ jobs:
           eval "$(ssh-agent -s)"
           ssh-add .test-ssh-keys/id_rsa
           export TEST_KEYFILE="$(pwd)/.test-ssh-keys/id_rsa"
-          npx c8 --all --include='lib/**' --reporter=text --reporter=html --reporter=json-summary mocha --recursive test --bail
+          npx c8 --reporter=text --reporter=html --reporter=json-summary mocha --recursive test --bail
         env:
           TEST_KEYFILE: ${{ github.workspace }}/.test-ssh-keys/id_rsa
-      - name: Compare the coverage with the base
-        if: matrix.node-version == '24.x' && github.event_name == 'pull_request'
+      #the version which coverage_report.yml sends to Coveralls
+      - name: Compare the coverage with that of the base in Coveralls
+        if: matrix.node-version == '22.x' && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          TEST_KEYFILE: ${{ github.workspace }}/.test-ssh-keys/id_rsa
         run: |
-          eval "$(ssh-agent -s)"
-          ssh-add .test-ssh-keys/id_rsa
-          base="$RUNNER_TEMP/base"
-          git worktree add --detach "$base" HEAD^1
-          #a failure of the tests of the base does not stop a pull request: it may be the one which fixes them
-          (cd "$base" && npm ci --ignore-scripts && npm rebuild node-pty && npx c8 --all --include='lib/**' --reporter=json-summary mocha --recursive test) || echo "::warning::the tests of the base failed"
           ALLOW_DECREASE=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -q 'any(.[]; .name == "coverage-decrease-ok")') \
-            node .github/scripts/coverageGate.mjs "$base/coverage/coverage-summary.json" coverage/coverage-summary.json
+            node .github/scripts/coverageGate.mjs coveralls coverage/coverage-summary.json
       - run: npm run coverage
         if: matrix.node-version == '22.x'
       - uses: actions/upload-artifact@v4

@@ -9,8 +9,7 @@ jobs:
   integration-windows:
     name: integration (windows, msys2 rsync+ssh)
     runs-on: windows-latest
-    #the tests run twice: of the pull request and of its base
-    timeout-minutes: 45
+    timeout-minutes: 30
     env:
       TEST_HOST: localhost
       TEST_HOST2: localhost
@@ -20,8 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          #the parent of the merge commit of a pull request is its base
-          fetch-depth: 2
+          #the commits of the base are needed to find its stored coverage
+          fetch-depth: 30
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
@@ -60,28 +59,21 @@ jobs:
           $env:PATH = $env:PATH + ";C:\msys64\usr\bin"
           Get-Command ssh, rsync | Format-Table Name, Source
           # the suite "master connection which is gone" hangs on Windows (issue #76)
-          npx c8 --all "--include=lib/**" --reporter=text --reporter=json-summary mocha --recursive test/unit test/integration --bail --reporter spec --timeout 60000 --exit -g "master connection which is gone" --invert 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\integration.txt"
-      - name: Compare the coverage with the base
+          npx c8 --reporter=text --reporter=json-summary mocha --recursive test/unit test/integration --bail --reporter spec --timeout 60000 --exit -g "master connection which is gone" --invert 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\integration.txt"
+      - name: Compare the coverage with the stored one of the base
         if: github.event_name == 'pull_request'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          $env:PATH = $env:PATH + ";C:\msys64\usr\bin"
-          $base = "$env:RUNNER_TEMP\base"
-          git worktree add --detach $base HEAD^1
-          Push-Location $base
-          npm ci --ignore-scripts
-          npm rebuild node-pty
-          # the first run has registered the host: without this, only the first run goes through the question about a new host
-          Remove-Item -Force -ErrorAction SilentlyContinue "$env:USERPROFILE\.ssh\known_hosts", "C:\msys64\home\$env:USERNAME\.ssh\known_hosts"
-          # a failure of the tests of the base does not stop a pull request: it may be the one which fixes them
-          npx c8 --all "--include=lib/**" --reporter=text --reporter=json-summary mocha --recursive test/unit test/integration --reporter spec --timeout 60000 --exit -g "master connection which is gone" --invert
-          if ($LASTEXITCODE -ne 0) { "::warning::the tests of the base failed" }
-          Pop-Location
           $env:ALLOW_DECREASE = gh api "repos/$env:GITHUB_REPOSITORY/issues/$env:PR/labels" -q 'any(.[]; .name == \"coverage-decrease-ok\")'
-          node .github/scripts/coverageGate.mjs "$base\coverage\coverage-summary.json" coverage\coverage-summary.json
+          node .github/scripts/coverageGate.mjs branch coverage/coverage-summary.json windows
+      #coverage_store.yml keeps this when the pull request is merged
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-windows
+          path: coverage/coverage-summary.json
       - name: Summary
         if: always()
         shell: pwsh
