@@ -72,7 +72,10 @@ jobs:
           $base = "$env:RUNNER_TEMP\base"
           git worktree add --detach $base HEAD^1
           Push-Location $base
-          npm ci
+          npm ci --ignore-scripts
+          npm rebuild node-pty
+          # the first run has registered the host: without this, only the first run goes through the question about a new host
+          Remove-Item -Force -ErrorAction SilentlyContinue "$env:USERPROFILE\.ssh\known_hosts", "C:\msys64\home\$env:USERNAME\.ssh\known_hosts"
           # a failure of the tests of the base does not stop a pull request: it may be the one which fixes them
           npx c8 --all "--include=lib/**" --reporter=text --reporter=json-summary mocha --recursive test/unit test/integration --reporter spec --timeout 60000 --exit -g "master connection which is gone" --invert
           if ($LASTEXITCODE -ne 0) { "::warning::the tests of the base failed" }

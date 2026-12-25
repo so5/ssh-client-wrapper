@@ -11,7 +11,7 @@ export const compareCoverage = (base, head)=>{
     const [before, after] = [base, head].map((summary)=>{
       const pct = summary.total?.[name]?.pct;
       if (typeof pct !== "number") {
-        throw new Error(`no number for the coverage of ${name}: ${pct}`);
+        throw new TypeError(`no number for the coverage of ${name}: ${pct}`);
       }
       return pct;
     });

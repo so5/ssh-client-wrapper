@@ -84,7 +84,7 @@ jobs:
           base="$RUNNER_TEMP/base"
           git worktree add --detach "$base" HEAD^1
           #a failure of the tests of the base does not stop a pull request: it may be the one which fixes them
-          (cd "$base" && npm ci && npx c8 --all --include='lib/**' --reporter=json-summary mocha --recursive test) || echo "::warning::the tests of the base failed"
+          (cd "$base" && npm ci --ignore-scripts && npm rebuild node-pty && npx c8 --all --include='lib/**' --reporter=json-summary mocha --recursive test) || echo "::warning::the tests of the base failed"
           ALLOW_DECREASE=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -q 'any(.[]; .name == "coverage-decrease-ok")') \
             node .github/scripts/coverageGate.mjs "$base/coverage/coverage-summary.json" coverage/coverage-summary.json
       - run: npm run coverage
