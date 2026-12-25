@@ -1,26 +1,16 @@
 name: run integration test (windows)
 
 # Integration tests on Windows with MSYS2 rsync + MSYS2 ssh against the sshd of the runner itself.
-# Informational: this workflow is not a required check and is NOT called by release.yml (no "needs"),
-# so a failure here never blocks or changes a release. The result is written to the job summary.
+# Pull requests run this through ci.yml.
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - lib/**
-      - test/**
-      - package.json
-      - .github/workflows/run_test_windows.yml
+  workflow_call:
   workflow_dispatch:
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   integration-windows:
     name: integration (windows, msys2 rsync+ssh)
     runs-on: windows-latest
-    timeout-minutes: 30
+    #the tests run twice: of the pull request and of its base
+    timeout-minutes: 45
     env:
       TEST_HOST: localhost
       TEST_HOST2: localhost
@@ -29,6 +19,9 @@ jobs:
       TEST_PORT2_VERIFY: 22
     steps:
       - uses: actions/checkout@v4
+        with:
+          #the parent of the merge commit of a pull request is its base
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
@@ -53,24 +46,42 @@ jobs:
           "TEST_USER2=$env:USERNAME" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "TEST_KEYFILE=$ssh\id_rsa" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - run: npm ci
-      - name: Run integration tests
+      #the coverage on Windows is that of the unit tests and the integration tests together
+      - name: Run unit and integration tests
         id: it
         shell: pwsh
-        continue-on-error: true
         run: |
           # MSYS2 goes to the END of PATH: ssh of scw itself is the OpenSSH of Windows (it uses the Windows profile),
           # and rsync (found only in MSYS2) is paired with the ssh.exe next to it by the wrapper
           $env:PATH = $env:PATH + ";C:\msys64\usr\bin"
           Get-Command ssh, rsync | Format-Table Name, Source
           # the suite "master connection which is gone" hangs on Windows (issue #76)
-          npx mocha --recursive test/integration --bail --reporter spec --timeout 60000 --exit -g "master connection which is gone" --invert 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\integration.txt"
+          npx c8 --all "--include=lib/**" --reporter=text --reporter=json-summary mocha --recursive test/unit test/integration --bail --reporter spec --timeout 60000 --exit -g "master connection which is gone" --invert 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\integration.txt"
+      - name: Compare the coverage with the base
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          $env:PATH = $env:PATH + ";C:\msys64\usr\bin"
+          $base = "$env:RUNNER_TEMP\base"
+          git worktree add --detach $base HEAD^1
+          Push-Location $base
+          npm ci
+          # a failure of the tests of the base does not stop a pull request: it may be the one which fixes them
+          npx c8 --all "--include=lib/**" --reporter=text --reporter=json-summary mocha --recursive test/unit test/integration --reporter spec --timeout 60000 --exit -g "master connection which is gone" --invert
+          if ($LASTEXITCODE -ne 0) { "::warning::the tests of the base failed" }
+          Pop-Location
+          $env:ALLOW_DECREASE = gh api "repos/$env:GITHUB_REPOSITORY/issues/$env:PR/labels" -q 'any(.[]; .name == \"coverage-decrease-ok\")'
+          node .github/scripts/coverageGate.mjs "$base\coverage\coverage-summary.json" coverage\coverage-summary.json
       - name: Summary
         if: always()
         shell: pwsh
         run: |
           $t = Get-Content "$env:RUNNER_TEMP\integration.txt" -ErrorAction SilentlyContinue
           $lines = $t | Select-String -Pattern '^\s+\d+ (passing|failing|pending)'
-          "### Windows integration (informational, does not affect the release)" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          "### Windows unit and integration tests" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           "outcome of the test step: ${{ steps.it.outcome }}" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           $lines | ForEach-Object { $_.Line.Trim() } | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4

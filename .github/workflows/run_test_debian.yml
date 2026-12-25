@@ -8,15 +8,10 @@ name: run UT (debian)
 # LTS only. EOL releases (bullseye, Node 20 and older) are not tested.
 #
 # Can be run locally with nektos/act, e.g.
-#   gh act pull_request -W .github/workflows/run_test_debian.yml --matrix debian:trixie --matrix node:24
+#   gh act workflow_call -W .github/workflows/run_test_debian.yml --matrix debian:trixie --matrix node:24
+#pull requests run this through ci.yml
 on:
-  pull_request:
-    branches:
-      - main
   workflow_call:
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   test:
     name: test (${{ matrix.debian }}, node ${{ matrix.node }})
