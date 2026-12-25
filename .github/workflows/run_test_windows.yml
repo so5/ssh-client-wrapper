@@ -1,21 +1,10 @@
 name: run integration test (windows)
 
 # Integration tests on Windows with MSYS2 rsync + MSYS2 ssh against the sshd of the runner itself.
-# Informational: this workflow is not a required check and is NOT called by release.yml (no "needs"),
-# so a failure here never blocks or changes a release. The result is written to the job summary.
+# Pull requests run this through ci.yml.
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - lib/**
-      - test/**
-      - package.json
-      - .github/workflows/run_test_windows.yml
+  workflow_call:
   workflow_dispatch:
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   integration-windows:
     name: integration (windows, msys2 rsync+ssh)
@@ -29,6 +18,9 @@ jobs:
       TEST_PORT2_VERIFY: 22
     steps:
       - uses: actions/checkout@v4
+        with:
+          #the commits of the base are needed to find its stored coverage
+          fetch-depth: 30
       - uses: actions/setup-node@v4
         with:
           node-version: 24.x
@@ -44,6 +36,10 @@ jobs:
           $ssh = "$env:USERPROFILE\.ssh"; New-Item -ItemType Directory -Force $ssh | Out-Null
           & 'C:\Windows\System32\OpenSSH\ssh-keygen.exe' -q -t rsa -b 2048 -N '' -f "$ssh\id_rsa" -C plain
           Get-Content "$ssh\id_rsa.pub" | Set-Content C:\ProgramData\ssh\administrators_authorized_keys
+          # remoteToRemoteCopy starts ssh again on the source host, which is this runner. Agent forwarding does not reach
+          # a MSYS2 shell of the Windows sshd, so that ssh needs the key in the MSYS2 home
+          New-Item -ItemType Directory -Force "C:\msys64\home\$env:USERNAME\.ssh" | Out-Null
+          Copy-Item "$ssh\id_rsa" "C:\msys64\home\$env:USERNAME\.ssh\id_rsa"
           icacls C:\ProgramData\ssh\administrators_authorized_keys /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F"
           # the remote shell and rsync of the remote side are those of MSYS2
           New-ItemProperty -Path HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\msys64\usr\bin\bash.exe -PropertyType String -Force
@@ -53,24 +49,38 @@ jobs:
           "TEST_USER2=$env:USERNAME" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "TEST_KEYFILE=$ssh\id_rsa" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - run: npm ci
-      - name: Run integration tests
+      #the coverage on Windows is that of the unit tests and the integration tests together
+      - name: Run unit and integration tests
         id: it
         shell: pwsh
-        continue-on-error: true
         run: |
           # MSYS2 goes to the END of PATH: ssh of scw itself is the OpenSSH of Windows (it uses the Windows profile),
           # and rsync (found only in MSYS2) is paired with the ssh.exe next to it by the wrapper
           $env:PATH = $env:PATH + ";C:\msys64\usr\bin"
           Get-Command ssh, rsync | Format-Table Name, Source
           # the suite "master connection which is gone" hangs on Windows (issue #76)
-          npx mocha --recursive test/integration --bail --reporter spec --timeout 60000 --exit -g "master connection which is gone" --invert 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\integration.txt"
+          npx c8 --reporter=text --reporter=json-summary mocha --recursive test/unit test/integration --bail --reporter spec --timeout 60000 --exit -g "master connection which is gone" --invert 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\integration.txt"
+      - name: Compare the coverage with the stored one of the base
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          $env:ALLOW_DECREASE = gh api "repos/$env:GITHUB_REPOSITORY/issues/$env:PR/labels" -q 'any(.[]; .name == \"coverage-decrease-ok\")'
+          node .github/scripts/coverageGate.mjs branch coverage/coverage-summary.json windows
+      #coverage_store.yml keeps this when the pull request is merged
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-windows
+          path: coverage/coverage-summary.json
       - name: Summary
         if: always()
         shell: pwsh
         run: |
           $t = Get-Content "$env:RUNNER_TEMP\integration.txt" -ErrorAction SilentlyContinue
           $lines = $t | Select-String -Pattern '^\s+\d+ (passing|failing|pending)'
-          "### Windows integration (informational, does not affect the release)" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          "### Windows unit and integration tests" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           "outcome of the test step: ${{ steps.it.outcome }}" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           $lines | ForEach-Object { $_.Line.Trim() } | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4

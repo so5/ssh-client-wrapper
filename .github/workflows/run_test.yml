@@ -1,12 +1,7 @@
 name: run UT
+#pull requests run this through ci.yml
 on:
-  pull_request:
-    branches:
-      - main
   workflow_call:
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   test:
     services:
@@ -35,6 +30,9 @@ jobs:
         node-version: [22.x, 24.x, 26.x]
     steps:
       - uses: actions/checkout@v4
+        with:
+          #the commits of the base are needed to find its stored coverage
+          fetch-depth: 30
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
@@ -71,9 +69,18 @@ jobs:
           eval "$(ssh-agent -s)"
           ssh-add .test-ssh-keys/id_rsa
           export TEST_KEYFILE="$(pwd)/.test-ssh-keys/id_rsa"
-          npm run test -- --bail
+          npx c8 --reporter=text --reporter=html --reporter=json-summary mocha --recursive test --bail
         env:
           TEST_KEYFILE: ${{ github.workspace }}/.test-ssh-keys/id_rsa
+      #the version which coverage_report.yml sends to Coveralls
+      - name: Compare the coverage with that of the base in Coveralls
+        if: matrix.node-version == '22.x' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          ALLOW_DECREASE=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -q 'any(.[]; .name == "coverage-decrease-ok")') \
+            node .github/scripts/coverageGate.mjs coveralls coverage/coverage-summary.json
       - run: npm run coverage
         if: matrix.node-version == '22.x'
       - uses: actions/upload-artifact@v4
