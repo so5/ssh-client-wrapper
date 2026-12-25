@@ -1,3 +1,10 @@
+## [3.5.2](https://github.com/so5/ssh-client-wrapper/compare/v3.5.1...v3.5.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* do not fail send()/recv() on a machine where rsync --version takes more than 3 sec ([#112](https://github.com/so5/ssh-client-wrapper/issues/112)) ([b6fa337](https://github.com/so5/ssh-client-wrapper/commit/b6fa337a5dd150b0af6c69987bab3512a8ddc6c2))
+
 ## [3.5.1](https://github.com/so5/ssh-client-wrapper/compare/v3.5.0...v3.5.1) (2026-12-08)
 
 
